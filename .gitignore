@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+package-lock.json.bak
+
+# Build Artifacts (Large binary package ~21MB, generated via 'npm run build')
+app.asar.patched
+temp_staging/
+dist_patched/
+
+# Backups & Temp files
+*.bak
+*.tmp
+*.log
+
+# OS generated
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Environment
+.env
+.env.local

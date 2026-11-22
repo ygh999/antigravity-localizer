@@ -1,0 +1,28 @@
+{
+  "name": "antigravity-localizer",
+  "version": "2.0.0",
+  "description": "Google Antigravity 桌面端深度全量界面汉化工具",
+  "main": "src/cli.js",
+  "bin": {
+    "antigravity-localizer": "src/cli.js"
+  },
+  "scripts": {
+    "test": "node tests/test-all.js",
+    "test:verify": "node tests/verify-bundle.js",
+    "build": "node src/cli.js build",
+    "install": "node src/cli.js install",
+    "restore": "node src/cli.js restore",
+    "status": "node src/cli.js status",
+    "version": "node src/cli.js version",
+    "extract": "node src/cli.js extract",
+    "diff": "node src/cli.js diff",
+    "upgrade": "node src/cli.js upgrade"
+  },
+  "dependencies": {
+    "@electron/asar": "^4.3.2"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "license": "MIT"
+}
