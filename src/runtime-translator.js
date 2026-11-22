@@ -160,8 +160,8 @@
     }
 
     // 1. 快捷键气泡/菜单项后缀分离：
-    // 支持组合键（Ctrl+Alt+A, Ctrl+M, (Ctrl+M)）与单按键（Enter, Return, Esc, Tab, Space）
-    const shortcutMatch = trimmed.match(/^(.+?)\s+(\(?((?:(?:Ctrl|Alt|Shift|Cmd|Meta)\+[\w\+]+)|Enter|Return|Esc|Escape|Space|Tab|Backspace|Delete)\)?)$/i);
+    // 支持组合键（Ctrl+Alt+A, Ctrl+M, Ctrl+/, Ctrl+..., (Ctrl+/)）与单按键（Enter, Return, Esc, Tab, Space）
+    const shortcutMatch = trimmed.match(/^(.+?)\s+(\(?((?:(?:Ctrl|Alt|Shift|Cmd|Meta)\+[A-Za-z0-9\+\-\/\,\.\;\:\'\"\[\]\\=\`\?\…\.]+)|Enter|Return|Esc|Escape|Space|Tab|Backspace|Delete)\)?)$/i);
     if (shortcutMatch) {
       const label = shortcutMatch[1].trim();
       const shortcut = shortcutMatch[2].trim();
@@ -410,6 +410,26 @@
       return '如因法律原因请求更改内容，请访问法律帮助。';
     }
 
+    // 26. 模型与思考程度模式：[Model Name] (Low|Medium|High) -> [Model Name] 低/中/高
+    const modelEffortMatch = trimmed.match(/^(.+?)\s+(Low|Medium|High)$/i);
+    if (modelEffortMatch) {
+      const modelPart = modelEffortMatch[1].trim();
+      const effortPart = modelEffortMatch[2].toLowerCase();
+      const effortMap = { low: '低', medium: '中', high: '高' };
+      if (EXACT_MAP.has(modelPart) || /^(?:Gemini|Claude|GPT|DeepSeek|Llama)/i.test(modelPart)) {
+        const transModel = translateString(modelPart);
+        return `${transModel} ${effortMap[effortPart] || effortPart}`;
+      }
+    }
+
+    // 27. 超链接切分独立子片段（Legal Help 区域）
+    if (/^Visit$/i.test(trimmed)) {
+      return '访问';
+    }
+    if (/^to ask for content changes for legal reasons\.?$/i.test(trimmed)) {
+      return '以了解因法律原因申请内容变更的相关信息。';
+    }
+
     return text;
   }
 
@@ -567,17 +587,6 @@
         }
       }
 
-      // 处理 JSX 动态插值拆分的多文本节点叶子容器
-      if (rootNode.children && rootNode.children.length === 0 && rootNode.childNodes && rootNode.childNodes.length > 1) {
-        const fullText = rootNode.textContent ? rootNode.textContent.trim() : '';
-        if (fullText) {
-          const trans = translateString(fullText);
-          if (trans !== fullText) {
-            rootNode.textContent = trans;
-            return;
-          }
-        }
-      }
 
       let child = rootNode.firstChild;
       while (child) {

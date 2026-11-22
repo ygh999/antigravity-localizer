@@ -176,6 +176,9 @@ runSuite('8. 模型选择器与带括号快捷键', [
   'Select Model',
   'Select Model Ctrl+M',
   'Select Model (Ctrl+M)',
+  'Select Model Ctrl+/',
+  'Select Model (Ctrl+/)',
+  'Select Model Ctrl+...',
   'Change Model',
   'Switch Model'
 ]);
@@ -203,15 +206,32 @@ runSuite('9. 语音模式与意见反馈上半部分', [
 // 套件 10: 意见反馈下半部分、动态邮箱与法律条款
 runSuite('10. 意见反馈下半部分、动态邮箱与法律条款', [
   'Describe the bug you encountered...',
+  'Describe the feature you would like to see...',
+  'Describe your auth or billing issue...',
+  'Describe your Remote Control issue...',
+  'Enter your feedback here...',
   'Please list the steps to reproduce the issue',
   'Steps to Reproduce',
   'Attach a screenshot (optional)',
   'Attach Antigravity server logs',
+  'Screenshot must be under 10 MB',
+  'Attaching logs requires an email address',
   'Send feedback as ygh6660106@gmail.com',
   'Send feedback as user@example.com',
-  'Visit Legal Help to ask for content changes for legal reasons.',
-  'Legal Help'
-], /Antigravity|ygh6660106@gmail\.com|user@example\.com/gi);
+  'Visit',
+  'Legal Help',
+  'to ask for content changes for legal reasons.',
+  'Visit Legal Help to ask for content changes for legal reasons.'
+], /Antigravity|ygh6660106@gmail\.com|user@example\.com|MB/gi);
+
+// 套件 11: 模型思考程度动态模式与多模型权限
+runSuite('11. 模型思考程度动态模式与多模型权限', [
+  'Gemini 3.8 Flash Low',
+  'Gemini 3.8 Flash High',
+  'Gemini 3.8 Flash Medium',
+  'Gemini 4 Neon is currently available to paid Pro and Ultra subscribers.',
+  'Gemini 4 Argon is currently available to paid Pro and Ultra subscribers.'
+], /Gemini|Flash|Pro|Ultra|Neon|Argon|Carbon|Hydrogen/gi);
 
 console.log('\n========================================================');
 console.log(`[单元测试总结] 全部用例: ${totalPassed + totalFailed} | 通过: ${totalPassed} | 失败: ${totalFailed}`);

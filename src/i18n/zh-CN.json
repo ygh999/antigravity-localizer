@@ -1358,11 +1358,21 @@
     "Visit Legal Help to ask for content changes for legal reasons": "如因法律原因请求更改内容，请访问法律帮助",
     "Legal Help": "法律帮助",
     "Visit Legal Help": "访问法律帮助",
-    "to ask for content changes for legal reasons.": "如因法律原因请求更改内容。",
+    "to ask for content changes for legal reasons.": "以了解因法律原因申请内容变更的相关信息。",
     "to ask for content changes for legal reasons": "如因法律原因请求更改内容",
     "to ask for content changes": "请求更改内容",
     "for legal reasons": "出于法律原因",
-    "for legal reasons.": "出于法律原因。"
+    "for legal reasons.": "出于法律原因。",
+    "Visit": "访问",
+    "Describe the feature you would like to see...": "请描述您希望实现的功能...",
+    "Describe your auth or billing issue...": "请描述您的认证或账单问题...",
+    "Describe your Remote Control issue...": "请描述您的远程控制问题...",
+    "Enter your feedback here...": "在此输入您的反馈...",
+    "Screenshot must be under 10 MB": "截图大小不能超过 10 MB",
+    "Attaching logs requires an email address": "附加日志需要提供邮箱地址",
+    "We recommend attaching logs. Attaching logs will help the Antigravity team act on and prioritize your feedback.": "建议附加日志。附加日志将帮助 Antigravity 团队更有效地定位并优先处理您的反馈。",
+    "Thank you! Your feedback has been submitted successfully.": "感谢您的反馈！您的反馈已成功提交。",
+    "An error occurred while submitting your feedback. Please try again.": "提交反馈时出错，请重试。"
   },
   "phrases": {
     "No agents running": "暂无正在运行的智能体",
@@ -1550,7 +1560,17 @@
     "Attach Antigravity server logs": "附加 Antigravity 服务端日志",
     "Steps to Reproduce": "复现步骤",
     "Legal Help": "法律帮助",
-    "to ask for content changes for legal reasons.": "如因法律原因请求更改内容。"
+    "to ask for content changes for legal reasons.": "以了解因法律原因申请内容变更的相关信息。",
+    "Visit": "访问",
+    "Describe the feature you would like to see...": "请描述您希望实现的功能...",
+    "Describe your auth or billing issue...": "请描述您的认证或账单问题...",
+    "Describe your Remote Control issue...": "请描述您的远程控制问题...",
+    "Enter your feedback here...": "在此输入您的反馈...",
+    "Screenshot must be under 10 MB": "截图大小不能超过 10 MB",
+    "Attaching logs requires an email address": "附加日志需要提供邮箱地址",
+    "We recommend attaching logs. Attaching logs will help the Antigravity team act on and prioritize your feedback.": "建议附加日志。附加日志将帮助 Antigravity 团队更有效地定位并优先处理您的反馈。",
+    "Thank you! Your feedback has been submitted successfully.": "感谢您的反馈！您的反馈已成功提交。",
+    "An error occurred while submitting your feedback. Please try again.": "提交反馈时出错，请重试。"
   },
   "placeholders": {
     "Ask a question, @ mention files, or / for workflows...": "输入提问，输入 @ 提及文件，或输入 / 触发工作流...",
@@ -1575,6 +1595,10 @@
     "Describe your issue...": "请描述您的问题...",
     "Describe the bug you encountered...": "请描述您遇到的问题...",
     "Please list the steps to reproduce the issue": "请列出复现此问题的步骤",
-    "Describe your feature request...": "请描述您的功能建议..."
+    "Describe your feature request...": "请描述您的功能建议...",
+    "Describe the feature you would like to see...": "请描述您希望实现的功能...",
+    "Describe your auth or billing issue...": "请描述您的认证或账单问题...",
+    "Describe your Remote Control issue...": "请描述您的远程控制问题...",
+    "Enter your feedback here...": "在此输入您的反馈..."
   }
 }
