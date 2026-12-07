@@ -80,7 +80,18 @@ const assertions = [
 
   // 11. menu.js 菜单劫持断言
   { name: 'menu.js Workspace 劫持', ok: menu.includes("'Workspace': '工作区'") },
-  { name: 'menu.js cleanMenuLabel', ok: menu.includes('cleanMenuLabel') }
+  { name: 'menu.js cleanMenuLabel', ok: menu.includes('cleanMenuLabel') },
+  { name: 'menu.js 全词典与 buildFromTemplate 动态劫持', ok: menu.includes('EXACT_DICT') && menu.includes('buildFromTemplate') },
+
+  // 12. 三大核心界面补全断言
+  { name: '模型与用量 AI Credit Overages / Per-model breakdown 词条', ok: preload.includes('AI Credit Overages') && preload.includes('Per-model breakdown') },
+  { name: '外观与主题 Theme Preset / UI Density / Reduce Motion 词条', ok: preload.includes('Theme Preset') && preload.includes('UI Density') && preload.includes('Reduce Motion') },
+  { name: '模型选择 Context Window / Max effort / 空白规范化正则', ok: preload.includes('Context Window') && preload.includes('Max effort') && preload.includes('modelBadgeMatch') },
+
+  // 13. 实机截图补全断言
+  { name: '节日装饰 Seasonal touches / Hide snow 词条与动态正则', ok: preload.includes('Hide Seasonal Touches') && preload.includes('Hide snow') && preload.includes('holidayThroughMatch') },
+  { name: '发送队列 Alt+Enter / Queues after the turn 词条与前置正则', ok: preload.includes('Queues after the turn') && preload.includes('prefixComboMatch') },
+  { name: 'API Keys / 浏览器操作权限 / 隐藏姓名与邮箱词条', ok: preload.includes('Browser Actuation Permissions') && preload.includes('your Google AI Studio key') && preload.includes('Hide name and email') }
 ];
 
 console.log('--- BUILD INTEGRITY VERIFICATION ---');

@@ -233,6 +233,138 @@ runSuite('11. 模型思考程度动态模式与多模型权限', [
   'Gemini 4 Argon is currently available to paid Pro and Ultra subscribers.'
 ], /Gemini|Flash|Pro|Ultra|Neon|Argon|Carbon|Hydrogen/gi);
 
+// 套件 12: v2.38.0 新增主进程/安全弹窗词条
+runSuite('12. v2.38.0 新增交互与安全状态词条', [
+  'Confirm Quit',
+  'Are you sure you want to quit?',
+  'Connection is secure',
+  'Choose a Passkey',
+  'Certificate details',
+  'No updates available'
+]);
+
+// 套件 13: 工具链工程健壮性断言（无硬编码路径、词法提取隔离、译文安全清洗）
+console.log('\n▶ [套件] 13. 工具链工程健壮性与可移植性断言');
+const { extractStringsFromJS } = require('../tools/extract-strings');
+const { sanitizeChineseTranslation } = require('../tools/auto-translate');
+const { resolveAsarPath } = require('../src/path-resolver');
+
+const engAssertions = [
+  {
+    name: 'apply_patch.bat 不含本机用户硬编码路径',
+    ok: !fs.readFileSync(path.join(rootDir, 'apply_patch.bat'), 'utf8').includes('Users\\ygh')
+  },
+  {
+    name: 'apply_patch.ps1 不含本机用户硬编码路径',
+    ok: !fs.readFileSync(path.join(rootDir, 'apply_patch.ps1'), 'utf8').includes('Users\\ygh')
+  },
+  {
+    name: 'apply_patch.bat 使用动态 %LOCALAPPDATA% 与自动构建命令',
+    ok: (() => {
+      const bat = fs.readFileSync(path.join(rootDir, 'apply_patch.bat'), 'utf8');
+      return bat.includes('%LOCALAPPDATA%') && bat.includes('src\\cli.js upgrade');
+    })()
+  },
+  {
+    name: 'extractStringsFromJS 正确提取文本且不跨行吞并含反引号的代码碎片',
+    ok: (() => {
+      const sample = "const a = `hello ${x}`; // comment with 'quote'\nconst b = 'Confirm Quit';\nconst c = `Line1\n=> code()`;";
+      const res = extractStringsFromJS(sample);
+      return res.has('Confirm Quit') && !res.has('quote') && ![...res].some(s => s.includes('=>'));
+    })()
+  },
+  {
+    name: 'sanitizeChineseTranslation 过滤英文括号残留、标点前空格及反义误译',
+    ok: (
+      sanitizeChineseTranslation('Confirm Quit', '确认退出 (Confirm Quit)') === '确认退出' &&
+      sanitizeChineseTranslation('Certificate is valid', '证书有效 。') === '证书有效。' &&
+      sanitizeChineseTranslation('Connection is secure', '连接不安全') === null
+    )
+  },
+  {
+    name: 'resolveAsarPath 动态返回有效平台路径',
+    ok: typeof resolveAsarPath() === 'string' && resolveAsarPath().endsWith('app.asar')
+  }
+];
+
+// 套件 14: 模型与用量、外观与主题、模型选择深度覆盖与引擎正则矩阵
+runSuite('14. 模型与用量 / 外观与主题 / 模型选择全量覆盖', [
+  'Refreshes in 2h 15m',
+  'Usage resets in 5d 4h',
+  'Resets every 5 hours',
+  '94% remaining',
+  'Used 35%',
+  '500 credits remaining',
+  '120 / 500 credits',
+  'AI Credit Overages',
+  'Out of quota',
+  'Per-model breakdown',
+  'Upgrade to Google AI Ultra to receive higher rate limits.',
+  'Requires Pro plan',
+  'Theme Preset',
+  'Follow System',
+  'Reduce Motion',
+  'UI Density',
+  'Compact',
+  'Comfortable',
+  'Concise',
+  'Font Family',
+  'Font size: 14px',
+  'Zoom: 125%',
+  'Gemini 4 Hydrogen (High)',
+  'Gemini 4 Hydrogen (Minimal)',
+  'Gemini 4 Hydrogen (Preview)',
+  'Claude Sonnet 4.6 (Recommended)',
+  'Thinking: High',
+  'Max effort',
+  'Context Window',
+  'Best for coding and reasoning',
+  'Manage your model quota\n  and credits.'
+], /\bAI\b|Gemini|Claude|Sonnet|Hydrogen|Google AI Ultra|\bPro\b|px/gi);
+
+// 套件 15: 实机截图反馈专项补全验证（6 张截图 + 同级枚举 + 超链接子片段）
+runSuite('15. 实机截图专项补全（节日装饰/发送队列/方案API密钥/浏览器权限/隐私开关）', [
+  'Hide Seasonal Touches',
+  'Hide snow',
+  'Show Seasonal Touches',
+  'Seasonal touches',
+  'Small holiday details through Jan 1',
+  'Small holiday details through Dec 25',
+  'Enter Queues after the turn',
+  'Alt+Enter Sends immediately',
+  'Alt+Enter On empty prompt, sends next in queue',
+  'Ctrl+Enter Queues after the turn',
+  'Enter a prompt...',
+  'Your Plan: Antigravity Starter Quota',
+  'Google AI Plus users receive the minimum base limits on Antigravity. You can upgrade to Google AI Pro or above to receive higher rate limits.',
+  'API Keys',
+  'Add',
+  'your Google AI Studio key',
+  'to use Gemini models at API pricing for chats on this computer.',
+  'Add your Google AI Studio key to use Gemini models at API pricing for chats on this computer.',
+  'Browser Actuation Permissions',
+  'Execute URLs',
+  'Allow/deny agent browser actuation access to specific URLs.',
+  'Download files',
+  'Allow/deny agent browser file downloads from specific sites.',
+  'Upload files',
+  'Hide name and email',
+  'Hide your name, email, and profile photo from the greeting, settings, and feedback screens.'
+], /Antigravity|Google AI Plus|Google AI Pro|Google AI Studio|Gemini|API|Enter|Alt|Ctrl|\+/gi);
+
+let engPassed = 0;
+for (const a of engAssertions) {
+  if (a.ok) {
+    engPassed++;
+    totalPassed++;
+    console.log(`  [PASS] ${a.name}`);
+  } else {
+    totalFailed++;
+    console.error(`  ❌ [FAIL] ${a.name}`);
+  }
+}
+console.log(`  小计: 通过 ${engPassed} / ${engAssertions.length}`);
+
 console.log('\n========================================================');
 console.log(`[单元测试总结] 全部用例: ${totalPassed + totalFailed} | 通过: ${totalPassed} | 失败: ${totalFailed}`);
 console.log('========================================================\n');

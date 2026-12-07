@@ -1,16 +1,17 @@
 [English](README_EN.md) | [简体中文](README.md)
 
-# 🌐 Antigravity 深度纯中文本地化工具 (v2.0.0)
+# 🌐 Antigravity 深度纯中文本地化工具 (v2.1.0)
 
-专为 **Google Antigravity** 打造的端到端、无侵入式桌面端界面汉化工具。基于 Electron 双进程深度劫持引擎与高阶动态模式翻译器，实现客户端 **100% 地道纯中文支持**，并提供**官方版本更新后的自动化增量迁移能力**。
+专为 **Google Antigravity** 打造的端到端、无侵入式桌面端界面汉化工具。基于 Electron 双进程深度劫持引擎与高阶动态模式翻译器，实现客户端 **100% 地道纯中文支持**，并提供**零配置一键双击部署**与**官方版本更新后的全自动无缝增量迁移能力**。
 
 ---
 
 ## 🌟 核心特性
 
 - 🎯 **100% 纯中文体验**：严格践行纯中文规范，杜绝 `(Default)`、`(Verbose)`、`(Rules)` 等中英括号对照残留。
+- 🖱️ **真正开箱即用（双击即成功）**：`apply_patch.bat` / `apply_patch.ps1` 全自动探测当前用户的 Antigravity 安装目录（不含任何本机硬编码路径），自动安装缺失依赖、自动检测版本、自动构建 `app.asar.patched` 并安全替换，无需预先手动 `npm run build`。
 - ⚡ **双进程物理层覆盖**：
-  - **主进程**：原生应用菜单（Menu）、窗口标题栏、系统托盘（Tray）全局递归劫持与映射。
+  - **主进程**：原生应用菜单（`setApplicationMenu` / `buildFromTemplate`）、窗口标题栏、系统托盘（`Tray`）全局全词典动态劫持与映射。
   - **渲染进程**：注入高性能轻量级 DOM 实时汉化引擎，支持 **Shadow DOM 递归穿透** 与动态浮层（Portal / Dropdown / Tooltip）持续监听。
 - 🧠 **高阶动态模式翻译引擎**：
   - **问候语正交矩阵**：全量覆盖任意前缀、任意用户名与任务提问（如 `Hey ganghuai, what should we build today?`）。
@@ -18,8 +19,10 @@
   - **快捷键气泡分离**：智能剥离单按键与组合按键（`Send Message Enter`、`Select Model (Ctrl+M)`）。
   - **模型通知与下线通告**：美式日期自动重组为中文年月日（`将于 2026 年 11 月 30 日从 Antigravity 中下线`）。
 - 🛡️ **DOM 安全铁律**：严禁覆写通用父容器 textContent，严格收敛于叶子 TextNode 与专用安全容器，彻底根治"样式擦除/CSS 裸露"缺陷。
-- 🔄 **官方版本更新增量迁移体系**：内置文本快照提取、跨版本 Diff 对比与自动化补丁重构工具链，官方升级后 1 分钟恢复汉化。
-- 🧪 **自动化质量闭环**：内置 93 项单元测试与 52 项 ASAR 解包断言，100% 自动化回归测试保障。
+- 🔄 **官方版本更新全自动无缝迁移**：
+  - **词法级精准提取**：内置 JS 词法状态机扫描器与实时引擎覆盖校验，精准分离待译 UI 文案与内部技术文本。
+  - **自动增量补译**：`npm run upgrade`（或直接双击 `apply_patch.bat`）自动同步新版官方备份、对比差集、调用 AI / 在线多通道自动补全新增词条并重打包，无需手工对照报告补录汉字。
+- 🧪 **自动化质量闭环**：内置 **121 项单元测试**与 **53 项 ASAR 解包断言**，100% 自动化回归测试保障。
 
 ---
 
@@ -32,10 +35,12 @@
 
 ### 第 2 步：双击运行部署脚本
 在当前项目目录下，找到并双击运行：
-👉 **`apply_patch.bat`**
+👉 **`apply_patch.bat`**（或右键使用 PowerShell 运行 `apply_patch.ps1`）
 
 > [!NOTE]
-> 脚本具备纯 7 位 ASCII 编码容错，内置进程安全关闭、自动备份官方原版（`app.asar.bak`）、失败自动重试机制。
+> - 脚本完全基于环境变量自动定位当前用户的 Antigravity 安装目录（不含任何本机硬编码路径，也可直接把 `app.asar` 拖拽到 `apply_patch.bat` 上指定路径）。
+> - 若本机未预先构建 `app.asar.patched` 且已安装 Node.js 18+，脚本会自动安装依赖、检测版本变化、自动补译新词条并实时生成适配当前版本的汉化包后完成替换。
+> - 脚本具备纯 7 位 ASCII 编码容错，内置进程安全关闭、自动同步官方原版备份（`app.asar.bak`）、失败自动重试机制。
 
 ### 第 3 步：启动客户端
 打开 Antigravity，即可畅享全新、地道的纯中文界面！
@@ -57,55 +62,28 @@ npm install
 
 | 命令 | 说明 |
 | :--- | :--- |
-| `npm run build` | 解包 `app.asar`，注入汉化核心与词典，重新打包生成 `app.asar.patched` |
-| `npm run install` | 构建并自动替换安装（如遇占用会自动调用部署脚本） |
-| `npm test` | 一键运行 **93 项单元测试** 与 **52 项 ASAR 解包断言**（全绿保障） |
+| `npm run upgrade` | **一键无缝升级**：自动更新原版备份 → 提取新快照 → 差异筛查 → 自动补译新词 → 构建并安装 |
+| `npm run build` | 从干净官方源解包 `app.asar`，注入汉化核心与词典，重新打包生成 `app.asar.patched` |
+| `npm run install` | 构建并自动替换安装（如遇占用会提示关闭或双击 `apply_patch.bat`） |
+| `npm test` | 一键运行 **121 项单元测试** 与 **53 项 ASAR 解包断言**（全绿保障） |
 | `npm run version` | 检测当前 Antigravity 安装版本、备份版本与打补丁状态 |
-| `npm run extract` | 自动扫描客户端所有 JS 代码，提取自然语言文本快照至 `snapshots/` |
-| `npm run diff` | 对比不同版本的快照差集，自动生成增量 Markdown 差异报告 |
-| `npm run upgrade` | 官方升级后的自动化增量重构与部署 |
+| `npm run extract` | 词法级扫描客户端官方包，提取干净自然语言与 UI 快照至 `snapshots/` |
+| `npm run diff` | 结合实时引擎真实覆盖率对比快照差集，产出精准待译列表与报告 |
+| `npm run translate` | 自动调用 Gemini API 或免 Key 在线通道补全增量 UI 词条至 `zh-CN.json` |
 | `npm run restore` | 一键无损还原为官方原版英文环境 |
 
 ---
 
-## 🔄 官方版本升级后的无痛更新指南
+## 🔄 官方版本升级后的无缝更新指南
 
-当 Antigravity 官方发布新版本覆盖更新后，汉化补丁可能会被重置为英文。使用以下流程可秒级恢复：
+当 Antigravity 官方发布新版本覆盖更新后，无需手动查阅大段源码或手工录入汉字：
 
-```mermaid
-flowchart LR
-    A["1. 版本检测<br/>(npm run version)"] --> B["2. 提取新版文本快照<br/>(npm run extract)"]
-    B --> C["3. 差异对比<br/>(npm run diff)"]
-    C --> D["4. 增量录入新词条<br/>(查看 diff 报告)"]
-    D --> E["5. 一键升级构建<br/>(npm run upgrade)"]
-```
-
-1. **检测当前版本**：
-   ```bash
-   npm run version
-   ```
-   工具会自动比对当前安装的客户端版本号（例如 `2.34.0`）与上次打补丁的版本号。
-
-2. **提取文本快照**：
-   ```bash
-   npm run extract
-   ```
-   工具会自动解包提取新版中所有自然语言字符串并保存至 `snapshots/strings-<版本号>.json`。
-
-3. **对比文本差异**：
-   ```bash
-   npm run diff
-   ```
-   自动对比新旧版本快照，生成 `snapshots/diff-report-<旧版>-<新版>.md` 报告，精准列出新版新增的待翻译字符串。
-
-4. **录入新词（若有）**：
-   将新增的 UI 文本补充进 `src/i18n/zh-CN.json`（或动态正则 `src/runtime-translator.js`）。
-
-5. **一键构建并部署**：
-   ```bash
-   npm run upgrade
-   ```
-   或直接双击 `apply_patch.bat` 完成上线！
+- **最简方式（推荐）**：直接退出客户端并双击 **`apply_patch.bat`**，或运行：
+  ```bash
+  npm run upgrade
+  ```
+  工具会自动完成全流水线：**同步新版官方原版备份 → 词法级提取干净快照 → 结合现有 1400+ 词典与动态正则校验覆盖率 → 若发现全新 UI 英文自动在线补译合入词典 → 重新打包并安装上线**。
+- 如需自定义提示词与更高精翻质量，可预先配置环境变量 `GEMINI_API_KEY`；若处于完全离线环境，流水线会自动跳过在线翻译并无缝延续现有全部词条与动态规则完成重打包。
 
 ---
 

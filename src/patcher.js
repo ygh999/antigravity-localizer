@@ -5,15 +5,39 @@
 const fs = require('fs');
 const path = require('path');
 const asar = require('@electron/asar');
+const { resolveAsarPath } = require('./path-resolver');
 
-function getDefaultAsarPath() {
-  const localAppData = process.env.LOCALAPPDATA || path.join(process.env.USERPROFILE, 'AppData', 'Local');
-  return path.join(localAppData, 'Programs', 'antigravity', 'resources', 'app.asar');
+const PRELOAD_MARKER_START = '// === [ANTIGRAVITY_LOCALIZER_PRELOAD_START] ===';
+const PRELOAD_LEGACY_MARKER = '/**\n * Antigravity';
+const MENU_MARKER_START = '// === [ANTIGRAVITY_LOCALIZER_MENU_START] ===';
+
+function getAsarVersion(asarFilePath) {
+  if (!asarFilePath || !fs.existsSync(asarFilePath)) return null;
+  try {
+    const pkgBuf = asar.extractFile(asarFilePath, 'package.json');
+    const pkg = JSON.parse(pkgBuf.toString('utf8'));
+    return pkg.version || 'unknown';
+  } catch (e) {
+    return null;
+  }
+}
+
+function isPatchedAsar(asarFilePath) {
+  if (!asarFilePath || !fs.existsSync(asarFilePath)) return false;
+  try {
+    const preload = asar.extractFile(asarFilePath, 'dist/preload.js').toString('utf8');
+    return (
+      preload.includes(PRELOAD_MARKER_START) ||
+      preload.includes('Antigravity 深度 DOM 实时汉化引擎')
+    );
+  } catch (e) {
+    return false;
+  }
 }
 
 class AntigravityPatcher {
   constructor(asarPath) {
-    this.asarPath = asarPath || getDefaultAsarPath();
+    this.asarPath = resolveAsarPath(asarPath);
     this.resourcesDir = path.dirname(this.asarPath);
     this.rootDir = path.resolve(__dirname, '..');
     this.backupPath = path.join(this.resourcesDir, 'app.asar.bak');
@@ -25,19 +49,94 @@ class AntigravityPatcher {
     const exists = fs.existsSync(this.asarPath);
     const hasBackup = fs.existsSync(this.backupPath);
     const hasPatched = fs.existsSync(this.patchedOutputPath);
+    const installedVersion = exists ? getAsarVersion(this.asarPath) : null;
+    const backupVersion = hasBackup ? getAsarVersion(this.backupPath) : null;
+    const isCurrentlyPatched = exists ? isPatchedAsar(this.asarPath) : false;
 
     return {
       asarPath: this.asarPath,
       exists,
       hasBackup,
       hasPatched,
+      installedVersion,
+      backupVersion,
+      isCurrentlyPatched
     };
+  }
+
+  /**
+   * 确保 app.asar.bak 始终保存的是当前安装版本的官方干净原版
+   * 若官方客户端已自动更新（app.asar 为未打补丁的新版，且与旧备份版本不同），则自动更新备份。
+   */
+  ensureCleanBackup() {
+    if (!fs.existsSync(this.asarPath)) return;
+
+    const targetPatched = isPatchedAsar(this.asarPath);
+    const targetVer = getAsarVersion(this.asarPath);
+    const hasBackup = fs.existsSync(this.backupPath);
+
+    if (!targetPatched) {
+      const backupVer = hasBackup ? getAsarVersion(this.backupPath) : null;
+      const backupPatched = hasBackup ? isPatchedAsar(this.backupPath) : false;
+
+      if (!hasBackup || backupPatched || (targetVer && backupVer && targetVer !== backupVer)) {
+        try {
+          if (hasBackup && targetVer && backupVer && targetVer !== backupVer) {
+            console.log(`🔄 检测到官方原版已更新 (${backupVer} → ${targetVer})，正在同步更新原始备份 app.asar.bak ...`);
+          } else {
+            console.log(`正在创建官方原版备份: ${this.backupPath}`);
+          }
+          fs.copyFileSync(this.asarPath, this.backupPath);
+          console.log(`✅ 官方原版备份已就绪 (v${targetVer || 'unknown'})`);
+        } catch (err) {
+          console.log(`ℹ️ 原始备份将在部署脚本运行时创建: ${this.backupPath}`);
+        }
+      } else {
+        console.log(`ℹ️ 官方原版备份已存在且版本一致: v${backupVer || 'unknown'}`);
+      }
+    } else if (hasBackup) {
+      const backupVer = getAsarVersion(this.backupPath);
+      console.log(`ℹ️ 当前 app.asar 已汉化，保留原版备份 (v${backupVer || 'unknown'})`);
+    } else {
+      console.warn(`⚠️ 当前 app.asar 已包含补丁且缺少 app.asar.bak，将自动清洗旧补丁后重新注入`);
+    }
+  }
+
+  /**
+   * 选择最干净的解包源文件：
+   * 1. 若当前 app.asar 未打补丁，直接基于它构建；
+   * 2. 若当前 app.asar 已打补丁且存在同版本干净的 app.asar.bak，优先基于 app.asar.bak 构建；
+   * 3. 否则基于 app.asar 构建并剥离旧注入标记。
+   */
+  getCleanSourceAsar() {
+    if (!fs.existsSync(this.asarPath)) {
+      throw new Error(`未找到 Antigravity 资源包: ${this.asarPath}`);
+    }
+
+    if (!isPatchedAsar(this.asarPath)) {
+      return this.asarPath;
+    }
+
+    if (fs.existsSync(this.backupPath) && !isPatchedAsar(this.backupPath)) {
+      const targetVer = getAsarVersion(this.asarPath);
+      const backupVer = getAsarVersion(this.backupPath);
+      if (!targetVer || !backupVer || targetVer === backupVer) {
+        console.log(`    使用干净官方备份作为源包: ${this.backupPath} (v${backupVer})`);
+        return this.backupPath;
+      }
+    }
+
+    return this.asarPath;
   }
 
   async buildPatchedBundle() {
     if (!fs.existsSync(this.asarPath)) {
       throw new Error(`未找到 Antigravity 资源包: ${this.asarPath}`);
     }
+
+    // 先确保原版备份同步（在解包和替换之前锁定干净官方版）
+    this.ensureCleanBackup();
+    const sourceAsar = this.getCleanSourceAsar();
 
     console.log(`[1/5] 准备临时解包目录...`);
     if (fs.existsSync(this.stagingDir)) {
@@ -48,12 +147,25 @@ class AntigravityPatcher {
     console.log(`[2/5] 正在从 app.asar 解包 ...`);
     asar.extractAll(this.asarPath, this.stagingDir);
 
+    // 若存在干净的原版备份且与当前包不同路径，用干净备份覆写将被注入的核心文件，确保幂等无污染
+    if (sourceAsar !== this.asarPath) {
+      for (const relFile of ['dist/preload.js', 'dist/menu.js', 'dist/tray.js', 'dist/main.js']) {
+        try {
+          const cleanBuf = asar.extractFile(sourceAsar, relFile);
+          fs.writeFileSync(path.join(this.stagingDir, relFile), cleanBuf);
+        } catch (e) {
+          // 文件不存在时略过
+        }
+      }
+    }
+
     // 版本检测与元数据记录
     const packageJsonPath = path.join(this.stagingDir, 'package.json');
+    let currentVersion = 'unknown';
     if (fs.existsSync(packageJsonPath)) {
       try {
         const pkg = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'));
-        const currentVersion = pkg.version || 'unknown';
+        currentVersion = pkg.version || 'unknown';
         console.log(`    检测到 Antigravity 版本: ${currentVersion}`);
 
         const metaPath = path.join(this.rootDir, 'patch-meta.json');
@@ -63,8 +175,7 @@ class AntigravityPatcher {
         }
 
         if (meta.lastPatchedVersion && meta.lastPatchedVersion !== currentVersion) {
-          console.warn(`    ⚠️ 版本变更: ${meta.lastPatchedVersion} → ${currentVersion}`);
-          console.warn(`       建议运行 node extract-strings.js && node diff-strings.js 检查新增文本`);
+          console.log(`    🔄 版本变更记录: ${meta.lastPatchedVersion} → ${currentVersion}`);
         }
 
         meta.lastPatchedVersion = currentVersion;
@@ -87,13 +198,14 @@ class AntigravityPatcher {
     console.log(`[5/5] 清理临时解包目录...`);
     fs.rmSync(this.stagingDir, { recursive: true, force: true });
 
-    console.log(`✅ 汉化包构建完成: ${this.patchedOutputPath}`);
+    console.log(`✅ 汉化包构建完成: ${this.patchedOutputPath} (v${currentVersion})`);
     return this.patchedOutputPath;
   }
 
   injectTranslations() {
     const dictPath = path.join(this.rootDir, 'src', 'i18n', 'zh-CN.json');
     const dictContent = fs.readFileSync(dictPath, 'utf8');
+    const dictObj = JSON.parse(dictContent);
 
     // 1. 注入 preload.js (DOM 运行时汉化引擎)
     const preloadPath = path.join(this.stagingDir, 'dist', 'preload.js');
@@ -103,19 +215,24 @@ class AntigravityPatcher {
 
       const originalPreload = fs.readFileSync(preloadPath, 'utf8');
       let cleanPreload = originalPreload;
-      const marker = '/**\n * Antigravity';
-      if (cleanPreload.includes(marker)) {
-        cleanPreload = cleanPreload.substring(0, cleanPreload.indexOf(marker)).trim();
+      if (cleanPreload.includes(PRELOAD_MARKER_START)) {
+        cleanPreload = cleanPreload.substring(0, cleanPreload.indexOf(PRELOAD_MARKER_START)).trim();
+      } else if (cleanPreload.includes(PRELOAD_LEGACY_MARKER)) {
+        cleanPreload = cleanPreload.substring(0, cleanPreload.indexOf(PRELOAD_LEGACY_MARKER)).trim();
       }
-      const updatedPreload = cleanPreload + '\n\n' + translatorCode;
+      const updatedPreload = cleanPreload + '\n\n' + PRELOAD_MARKER_START + '\n' + translatorCode;
       fs.writeFileSync(preloadPath, updatedPreload, 'utf8');
       console.log('  -> 已向 preload.js 注入深度 DOM 实时汉化引擎 (含 Shadow DOM 穿透)');
     }
 
-    // 2. 汉化 menu.js (主菜单)
+    // 2. 汉化 menu.js (主菜单 + 全词典动态劫持)
     const menuPath = path.join(this.stagingDir, 'dist', 'menu.js');
     if (fs.existsSync(menuPath)) {
       let menuCode = fs.readFileSync(menuPath, 'utf8');
+      if (menuCode.includes(MENU_MARKER_START)) {
+        menuCode = menuCode.substring(0, menuCode.indexOf(MENU_MARKER_START)).trim();
+      }
+
       menuCode = menuCode
         .replace("label: 'New Window'", "label: '新建窗口'")
         .replace("label: 'Docs'", "label: '官方文档'")
@@ -125,11 +242,15 @@ class AntigravityPatcher {
         .replace("label: 'Connect to WSL'", "label: '连接至 WSL'")
         .replace("label: 'Reopen Locally'", "label: '以本地模式重新打开'");
 
-      const menuLocalizerInjection = `
-// Antigravity 全局菜单深度本地化劫持
+      const exactJson = JSON.stringify(dictObj.exact || {});
+      const menuLocalizerInjection = `${MENU_MARKER_START}
+// Antigravity 全局菜单深度本地化劫持 (含全词典联动)
 (function() {
   const origSet = electron_1.Menu.setApplicationMenu;
-  const LABEL_MAP = {
+  const origBuildFromTemplate = electron_1.Menu.buildFromTemplate;
+  const origTraySetContextMenu = electron_1.Tray && electron_1.Tray.prototype ? electron_1.Tray.prototype.setContextMenu : null;
+
+  const BASE_LABEL_MAP = {
     'File': '文件',
     'Edit': '编辑',
     'View': '视图',
@@ -167,6 +288,7 @@ class AntigravityPatcher {
     'Hide Others': '隐藏其他',
     'Show All': '显示全部',
     'Quit Antigravity': '退出 Antigravity',
+    'Quit': '退出 Antigravity',
     'New Conversation': '新建对话',
     'Create Project': '创建项目',
     'Command Palette': '命令面板',
@@ -186,37 +308,83 @@ class AntigravityPatcher {
     'Check for Updates...': '检查更新...',
     'Check for Updates': '检查更新'
   };
+
+  const EXACT_DICT = ${exactJson};
+  const LABEL_MAP = Object.assign({}, EXACT_DICT, BASE_LABEL_MAP);
+  const LOWER_LABEL_MAP = Object.create(null);
+  for (const k of Object.keys(LABEL_MAP)) {
+    LOWER_LABEL_MAP[k.toLowerCase()] = LABEL_MAP[k];
+  }
+
   function cleanMenuLabel(label) {
     if (!label) return '';
-    return label.replace(/^&/, '').replace(/\s*\(&[A-Za-z]\)$/, '').trim();
+    return label.replace(/^&/, '').replace(/\\s*\\(&[A-Za-z]\\)$/, '').trim();
   }
+
+  function resolveMenuLabel(raw) {
+    if (!raw || typeof raw !== 'string') return raw;
+    if (LABEL_MAP[raw]) return LABEL_MAP[raw];
+    const cleaned = cleanMenuLabel(raw);
+    if (LABEL_MAP[cleaned]) return LABEL_MAP[cleaned];
+    const lower = cleaned.toLowerCase();
+    if (LOWER_LABEL_MAP[lower]) return LOWER_LABEL_MAP[lower];
+    if (cleaned.endsWith('...')) {
+      const base = cleaned.slice(0, -3).trim();
+      const hit = LABEL_MAP[base] || LOWER_LABEL_MAP[base.toLowerCase()];
+      if (hit) return hit + '...';
+    }
+    return raw;
+  }
+
+  function translateTemplateItems(items) {
+    if (!Array.isArray(items)) return items;
+    return items.map((item) => {
+      if (!item || typeof item !== 'object') return item;
+      const cloned = Object.assign({}, item);
+      if (cloned.label) {
+        cloned.label = resolveMenuLabel(cloned.label);
+      }
+      if (Array.isArray(cloned.submenu)) {
+        cloned.submenu = translateTemplateItems(cloned.submenu);
+      }
+      return cloned;
+    });
+  }
+
   function translateMenu(m) {
     if (!m || !m.items) return;
     for (const item of m.items) {
       if (item.label) {
-        if (LABEL_MAP[item.label]) {
-          item.label = LABEL_MAP[item.label];
-        } else {
-          const cleaned = cleanMenuLabel(item.label);
-          if (LABEL_MAP[cleaned]) {
-            item.label = LABEL_MAP[cleaned];
-          }
-        }
+        item.label = resolveMenuLabel(item.label);
       }
       if (item.submenu) {
         translateMenu(item.submenu);
       }
     }
   }
+
+  if (typeof origBuildFromTemplate === 'function') {
+    electron_1.Menu.buildFromTemplate = function(template) {
+      return origBuildFromTemplate.call(electron_1.Menu, translateTemplateItems(template));
+    };
+  }
+
   electron_1.Menu.setApplicationMenu = function(menu) {
     if (menu) translateMenu(menu);
     return origSet.call(electron_1.Menu, menu);
   };
+
+  if (typeof origTraySetContextMenu === 'function') {
+    electron_1.Tray.prototype.setContextMenu = function(menu) {
+      if (menu) translateMenu(menu);
+      return origTraySetContextMenu.call(this, menu);
+    };
+  }
 })();
 `;
       menuCode += '\n\n' + menuLocalizerInjection;
       fs.writeFileSync(menuPath, menuCode, 'utf8');
-      console.log('  -> 已更新 menu.js 原生菜单与全局劫持汉化');
+      console.log('  -> 已更新 menu.js 原生菜单与全词典全局劫持汉化');
     }
 
     // 3. 汉化 tray.js & main.js (托盘与右键菜单)
@@ -240,21 +408,11 @@ class AntigravityPatcher {
   }
 
   backupOriginal() {
-    if (!fs.existsSync(this.backupPath)) {
-      try {
-        console.log(`正在创建原始备份: ${this.backupPath}`);
-        fs.copyFileSync(this.asarPath, this.backupPath);
-        console.log(`✅ 备份已成功创建`);
-      } catch (err) {
-        console.log(`ℹ️ 原始备份将在应用脚本运行时创建: ${this.backupPath}`);
-      }
-    } else {
-      console.log(`ℹ️ 原始备份已存在: ${this.backupPath}`);
-    }
+    this.ensureCleanBackup();
   }
 
   installPatched() {
-    this.backupOriginal();
+    this.ensureCleanBackup();
 
     if (!fs.existsSync(this.patchedOutputPath)) {
       throw new Error('未找到已生成的 app.asar.patched，请先执行构建。');
@@ -262,144 +420,16 @@ class AntigravityPatcher {
 
     try {
       fs.copyFileSync(this.patchedOutputPath, this.asarPath);
-      fs.unlinkSync(this.patchedOutputPath);
       console.log(`🎉 汉化补丁替换成功！重启 Antigravity 即可看到全新中文界面。`);
       return true;
     } catch (err) {
       if (err.code === 'EBUSY' || err.code === 'EPERM') {
         console.warn(`⚠️ Antigravity 正在运行中，文件被系统锁定，无法直接写入。`);
-        this.generateInstallBat();
+        console.warn(`💡 请关闭 Antigravity 后双击运行 apply_patch.bat，或直接点击任务栏退出后再试。`);
         return false;
       }
       throw err;
     }
-  }
-
-  generateInstallBat() {
-    const batPath = path.join(this.rootDir, 'apply_patch.bat');
-    const batContent = `@echo off
-title Antigravity Localizer
-echo ========================================================
-echo       Antigravity Localization Patch Installer
-echo ========================================================
-echo.
-echo Stopping Antigravity processes...
-taskkill /f /im Antigravity.exe >nul 2>&1
-taskkill /f /im language_server.exe >nul 2>&1
-timeout /t 2 /nobreak >nul
-
-set "TARGET=${this.asarPath}"
-set "BACKUP=${this.backupPath}"
-set "PATCHED=${this.patchedOutputPath}"
-
-if not exist "%PATCHED%" set "PATCHED=%~dp0app.asar.patched"
-
-if not exist "%PATCHED%" (
-    echo [ERROR] Cannot find app.asar.patched!
-    pause
-    exit /b 1
-)
-
-if not exist "%BACKUP%" (
-    echo Backing up original app.asar to app.asar.bak ...
-    copy /y "%TARGET%" "%BACKUP%" >nul
-)
-
-echo Replacing app.asar with localized version...
-set RETRY=0
-:RETRY_LOOP
-copy /y "%PATCHED%" "%TARGET%" >nul 2>&1
-if %errorlevel% equ 0 goto SUCCESS
-
-set /a RETRY+=1
-if %RETRY% leq 5 (
-    echo File in use, retrying in 1s (%RETRY%/5)...
-    timeout /t 1 /nobreak >nul
-    goto RETRY_LOOP
-)
-
-echo.
-echo [ERROR] Failed to replace app.asar.
-echo Please close Antigravity completely and run this script again.
-pause
-exit /b 1
-
-:SUCCESS
-echo.
-echo ========================================================
-echo  [SUCCESS] Antigravity localization patch applied!
-echo  You can now start Antigravity to enjoy the UI!
-echo ========================================================
-echo.
-pause
-`;
-    fs.writeFileSync(batPath, batContent.replace(/\n/g, '\r\n'), 'ascii');
-
-    const ps1Path = path.join(this.rootDir, 'apply_patch.ps1');
-    const ps1Content = `Write-Host "========================================================" -ForegroundColor Cyan
-Write-Host "      Antigravity Localization Patch Installer" -ForegroundColor Cyan
-Write-Host "========================================================" -ForegroundColor Cyan
-Write-Host ""
-
-$targetAsar = "${this.asarPath}"
-$backupAsar = "${this.backupPath}"
-$sourcePatched = "${this.patchedOutputPath}"
-
-if (-not (Test-Path $sourcePatched)) {
-    Write-Host "[ERROR] Cannot find app.asar.patched" -ForegroundColor Red
-    Exit 1
-}
-
-Write-Host "Stopping Antigravity processes..." -ForegroundColor Yellow
-Stop-Process -Name "Antigravity" -Force -ErrorAction SilentlyContinue
-Stop-Process -Name "language_server" -Force -ErrorAction SilentlyContinue
-Start-Sleep -Seconds 2
-
-if (-not (Test-Path $backupAsar)) {
-    if (Test-Path $targetAsar) {
-        Write-Host "Backing up original app.asar to app.asar.bak ..." -ForegroundColor Green
-        Copy-Item -Path $targetAsar -Destination $backupAsar -Force
-    }
-}
-
-Write-Host "Replacing app.asar..." -ForegroundColor Green
-$success = $false
-for ($i = 1; $i -le 5; $i++) {
-    try {
-        Copy-Item -Path $sourcePatched -Destination $targetAsar -Force -ErrorAction Stop
-        $success = $true
-        break
-    } catch {
-        Write-Host "Waiting for file release (Attempt $i/5)..." -ForegroundColor Yellow
-        Start-Sleep -Seconds 1
-    }
-}
-
-if ($success) {
-    $appliedItem = Get-Item $targetAsar
-    Write-Host ""
-    Write-Host "========================================================" -ForegroundColor Green
-    Write-Host " [SUCCESS] Antigravity localization patch applied!" -ForegroundColor Green
-    Write-Host " Package size: $($appliedItem.Length) bytes" -ForegroundColor Green
-    Write-Host " You can now start Antigravity to enjoy the localized UI!" -ForegroundColor Green
-    Write-Host "========================================================" -ForegroundColor Green
-} else {
-    Write-Host ""
-    Write-Host "[ERROR] Failed to replace app.asar. Please ensure Antigravity is fully closed." -ForegroundColor Red
-}
-`;
-    fs.writeFileSync(ps1Path, ps1Content.replace(/\n/g, '\r\n'), 'ascii');
-
-    const workspaceRoot = path.resolve(this.rootDir, '..');
-    if (fs.existsSync(workspaceRoot) && workspaceRoot !== this.rootDir) {
-      try {
-        fs.writeFileSync(path.join(workspaceRoot, 'apply_patch.bat'), batContent.replace(/\n/g, '\r\n'), 'ascii');
-        fs.writeFileSync(path.join(workspaceRoot, 'apply_patch.ps1'), ps1Content.replace(/\n/g, '\r\n'), 'ascii');
-      } catch (e) {}
-    }
-
-    console.log(`💡 已为您生成纯净 ASCII 免报错部署脚本: ${batPath}`);
-    console.log(`👉 关闭 Antigravity 后双击运行 apply_patch.bat 即可秒级完成汉化！`);
   }
 
   restoreOriginal() {
@@ -415,15 +445,23 @@ if ($success) {
       if (err.code === 'EBUSY' || err.code === 'EPERM') {
         const ps1Path = path.join(this.rootDir, 'restore_backup.ps1');
         const ps1Content = `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-Write-Host "正在还原官方原版资源包..." -ForegroundColor Yellow
+$localAppData = if ($env:LOCALAPPDATA) { $env:LOCALAPPDATA } else { [Environment]::GetFolderPath('LocalApplicationData') }
+$targetAsar = Join-Path $localAppData "Programs\\antigravity\\resources\\app.asar"
+$backupAsar = Join-Path $localAppData "Programs\\antigravity\\resources\\app.asar.bak"
+if (-not (Test-Path $backupAsar)) {
+    Write-Host "[ERROR] Backup not found: $backupAsar" -ForegroundColor Red
+    Exit 1
+}
+Write-Host "Stopping Antigravity and restoring original app.asar..." -ForegroundColor Yellow
 Stop-Process -Name "Antigravity" -Force -ErrorAction SilentlyContinue
 Stop-Process -Name "language_server" -Force -ErrorAction SilentlyContinue
 Start-Sleep -Seconds 2
 try {
-    Copy-Item -Path "${this.backupPath}" -Destination "${this.asarPath}" -Force -ErrorAction Stop
-    Write-Host "[成功] 已成功还原官方原版！" -ForegroundColor Green
+    Copy-Item -Path $backupAsar -Destination $targetAsar -Force -ErrorAction Stop
+    Write-Host "[SUCCESS] Restored original Antigravity app.asar!" -ForegroundColor Green
 } catch {
-    Write-Host "[错误] 还原失败: $_" -ForegroundColor Red
+    Write-Host "[ERROR] Restore failed: $_" -ForegroundColor Red
+    Exit 1
 }
 `;
         fs.writeFileSync(ps1Path, ps1Content, 'utf8');
@@ -432,15 +470,7 @@ try {
         const batContent = `@echo off\r\npowershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0restore_backup.ps1"\r\npause\r\n`;
         fs.writeFileSync(restoreBatPath, batContent, 'ascii');
 
-        const workspaceRoot = path.resolve(this.rootDir, '..');
-        if (fs.existsSync(workspaceRoot) && workspaceRoot !== this.rootDir) {
-          try {
-            fs.writeFileSync(path.join(workspaceRoot, 'restore_backup.ps1'), ps1Content, 'utf8');
-            fs.writeFileSync(path.join(workspaceRoot, 'restore_backup.bat'), batContent, 'ascii');
-          } catch (e) {}
-        }
-
-        console.warn(`⚠️ Antigravity 正在运行中，已生成一键还原脚本: ${restoreBatPath}`);
+        console.warn(`⚠️ Antigravity 正在运行中，已生成通用一键还原脚本: ${restoreBatPath}`);
         return false;
       }
       throw err;
@@ -448,4 +478,8 @@ try {
   }
 }
 
-module.exports = { AntigravityPatcher };
+module.exports = {
+  AntigravityPatcher,
+  getAsarVersion,
+  isPatchedAsar
+};

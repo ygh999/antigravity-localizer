@@ -1,6 +1,6 @@
 {
   "name": "antigravity-localizer",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Google Antigravity 桌面端深度全量界面汉化工具",
   "main": "src/cli.js",
   "bin": {
@@ -16,6 +16,7 @@
     "version": "node src/cli.js version",
     "extract": "node src/cli.js extract",
     "diff": "node src/cli.js diff",
+    "translate": "node src/cli.js translate",
     "upgrade": "node src/cli.js upgrade"
   },
   "dependencies": {

@@ -71,34 +71,63 @@
       return `最近 ${num} ${unitMap[unit] || unit}`;
     }
 
-    // 配额刷新倒计时：Resets in 6d 17h / Resets in 3h 48m / Resets in 1d
-    const resetsInMatch = trimmed.match(/^Resets in\s+(.+)$/i);
+    // 配额刷新倒计时变体：Resets in 6d 17h / Refreshes in 3h 48m / Usage resets in 1d / Quota resets in 5h
+    const resetsInMatch = trimmed.match(/^(?:(?:Usage|Quota|Limit)\s+)?(?:Resets?|Refreshes?|Refills?|Recharges?)\s+in\s+(.+)$/i);
     if (resetsInMatch) {
       const rawTime = resetsInMatch[1].trim();
       const timeChn = rawTime
-        .replace(/(\d+)\s*d/gi, '$1 天 ')
-        .replace(/(\d+)\s*h/gi, '$1 小时 ')
-        .replace(/(\d+)\s*m/gi, '$1 分钟 ')
-        .replace(/(\d+)\s*s/gi, '$1 秒')
+        .replace(/(\d+)\s*d(?:ays?)?/gi, '$1 天 ')
+        .replace(/(\d+)\s*h(?:ours?|rs?)?/gi, '$1 小时 ')
+        .replace(/(\d+)\s*m(?:inutes?|ins?)?/gi, '$1 分钟 ')
+        .replace(/(\d+)\s*s(?:econds?|ecs?)?/gi, '$1 秒')
         .replace(/\s+/g, ' ')
         .trim();
       return `${timeChn}后重置`;
     }
 
-    // 配额剩余量与已用量：94% left / 100% left / 50% used
-    const pctLeftMatch = trimmed.match(/^([\d.]+%)\s+left$/i);
+    // 配额周期/定点重置：Resets every 5 hours / Resets at 3:00 PM / Resets on Monday
+    const resetsEveryMatch = trimmed.match(/^(?:Resets?|Refreshes?)\s+every\s+(\d+)\s+(minute|hour|day|week|month)s?\.?$/i);
+    if (resetsEveryMatch) {
+      const unitMap = { minute: '分钟', hour: '小时', day: '天', week: '周', month: '个月' };
+      return `每 ${resetsEveryMatch[1]} ${unitMap[resetsEveryMatch[2].toLowerCase()] || resetsEveryMatch[2]}重置`;
+    }
+    const resetsAtOnMatch = trimmed.match(/^(?:Usage\s+|Quota\s+)?(?:Resets?|Refreshes?)\s+(at|on)\s+(.+?)\.?$/i);
+    if (resetsAtOnMatch) {
+      return `将于 ${resetsAtOnMatch[2].trim()} 重置`;
+    }
+
+    // 配额剩余量与已用量：94% left / 94% remaining / 50% used / Used 50% / Remaining: 94%
+    const pctLeftMatch = trimmed.match(/^([\d.]+%)\s+(?:left|remaining)$/i);
     if (pctLeftMatch) {
       return `剩余 ${pctLeftMatch[1]}`;
+    }
+    const pctRemainingPrefixMatch = trimmed.match(/^Remaining:?\s*([\d.]+%)$/i);
+    if (pctRemainingPrefixMatch) {
+      return `剩余 ${pctRemainingPrefixMatch[1]}`;
     }
     const pctUsedMatch = trimmed.match(/^([\d.]+%)\s+used$/i);
     if (pctUsedMatch) {
       return `已用 ${pctUsedMatch[1]}`;
     }
+    const pctUsedPrefixMatch = trimmed.match(/^Used:?\s*([\d.]+%)$/i);
+    if (pctUsedPrefixMatch) {
+      return `已用 ${pctUsedPrefixMatch[1]}`;
+    }
+
+    // 额度数量提示：500 credits remaining / 100 credits left / 120 / 500 credits
+    const creditsLeftMatch = trimmed.match(/^([\d,.]+)\s+(?:AI\s+)?credits?\s+(left|remaining|available)\.?$/i);
+    if (creditsLeftMatch) {
+      return `剩余 ${creditsLeftMatch[1]} 额度`;
+    }
+    const creditsRatioMatch = trimmed.match(/^([\d,.]+)\s*\/\s*([\d,.]+)\s+(?:AI\s+)?credits?$/i);
+    if (creditsRatioMatch) {
+      return `${creditsRatioMatch[1]} / ${creditsRatioMatch[2]} 额度`;
+    }
 
     // 模型方案订阅权限提示（全量兼容带 paid、带 plan、不带 plan 等所有组合变体）：
     // 例如：Gemini 4 Carbon is currently available to Ultra plan subscribers.
     // 例如：Gemini 4 Hydrogen is currently available to paid Pro and Ultra subscribers.
-    const planSubMatch = trimmed.match(/^(.+?)\s+is currently available to\s+(.+?)\s+subscribers\.?$/i);
+    const planSubMatch = trimmed.match(/^(.+?)\s+is\s+(?:currently\s+)?available\s+(?:only\s+)?to\s+(.+?)\s+subscribers\.?$/i);
     if (planSubMatch) {
       const model = planSubMatch[1].trim();
       let target = planSubMatch[2].trim();
@@ -109,6 +138,16 @@
         .replace(/\s+plans$/i, ' 方案')
         .trim();
       return `${model} 目前仅对${targetChn}订阅者可用。`;
+    }
+
+    // 升级解锁方案长句：Upgrade to [Plan] to receive/get/unlock ...
+    const upgradeToPlanMatch = trimmed.match(/^Upgrade to\s+(?:a\s+|an\s+)?(.+?)\s+(?:plan\s+)?to\s+(?:receive|get|unlock|access)\s+higher\s+rate\s+limits\.?$/i);
+    if (upgradeToPlanMatch) {
+      return `升级至 ${upgradeToPlanMatch[1].trim()} 方案以获取更高的调用速率上限。`;
+    }
+    const requiresPlanMatch = trimmed.match(/^(?:Requires|Available\s+on)\s+(?:a\s+|an\s+)?(.+?)\s*(plan|plans|subscription)\.?$/i);
+    if (requiresPlanMatch) {
+      return `需要 ${requiresPlanMatch[1].trim()} 订阅方案`;
     }
 
     // 预设作用域提示：Only this [scope] uses this preset.
@@ -133,11 +172,12 @@
       return `${thirdPartyMatch[1]} 现已在付费的 ${thirdPartyMatch[2]} 方案中可用。自 ${thirdPartyMatch[3]} 起，您当前的方案将不再支持第三方模型访问。`;
     }
 
-    // 模型下线通知长句：[Model] will be removed from Antigravity on [Date]
-    const removedMatch = trimmed.match(/^(.+?)\s+will be removed from Antigravity on\s+(.+?)\.?$/i);
+    // 模型下线/弃用通知长句：[Model] will be removed/deprecated/retired from Antigravity on [Date]
+    const removedMatch = trimmed.match(/^(.+?)\s+(?:will be|is being)\s+(removed|deprecated|retired|sunset)(?:\s+from\s+Antigravity)?\s+on\s+(.+?)\.?$/i);
     if (removedMatch) {
       const model = removedMatch[1].trim();
-      const dateStr = removedMatch[2].trim();
+      const action = removedMatch[2].toLowerCase();
+      const dateStr = removedMatch[3].trim();
       let dateChn = dateStr;
       const monthMap = {
         january: 1, february: 2, march: 3, april: 4, may: 5, june: 6,
@@ -148,7 +188,8 @@
         const m = monthMap[dMatch[1].toLowerCase()] || dMatch[1];
         dateChn = `${dMatch[3]} 年 ${m} 月 ${dMatch[2]} 日`;
       }
-      return `${model} 将于 ${dateChn} 从 Antigravity 中下线。`;
+      const actionChn = action === 'deprecated' ? '弃用' : '从 Antigravity 中下线';
+      return `${model} 将于 ${dateChn} ${actionChn}。`;
     }
 
     // 修复局部半中半英断裂（例如：新建对话 in Project）
@@ -169,6 +210,45 @@
       if (transLabel !== label) {
         return `${transLabel} ${shortcut}`;
       }
+    }
+
+    // 1b. 前置快捷键气泡分离：
+    // 例如：Alt+Enter Sends immediately / Ctrl+Enter Queues after the turn / Enter Sends immediately
+    const prefixComboMatch = trimmed.match(/^((?:Ctrl|Alt|Shift|Cmd|Meta|Option)\+(?:Enter|Return|[A-Za-z0-9\+\-\/\,\.\;\:\'\"\[\]\\=\`\?]+))\s+(.+)$/i);
+    if (prefixComboMatch) {
+      const shortcut = prefixComboMatch[1].trim();
+      const actionText = prefixComboMatch[2].trim();
+      const transAction = translateString(actionText);
+      if (transAction !== actionText) {
+        return `${shortcut} ${transAction}`;
+      }
+    }
+    const prefixEnterMatch = trimmed.match(/^(Enter|Return)\s+(Queues after the turn|Sends immediately|On empty prompt, sends next in queue|Sends next in queue|to send|to submit|submits)$/i);
+    if (prefixEnterMatch) {
+      const keyName = prefixEnterMatch[1].trim();
+      const actionText = prefixEnterMatch[2].trim();
+      const transAction = translateString(actionText);
+      if (transAction !== actionText) {
+        return `${keyName} ${transAction}`;
+      }
+    }
+
+    // 1c. 节日限定外观描述动态日期：Small holiday details through Jan 1
+    const holidayThroughMatch = trimmed.match(/^Small holiday details through\s+([A-Za-z]+)\s+(\d{1,2})\.?$/i);
+    if (holidayThroughMatch) {
+      const monthAbbrMap = {
+        jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3, apr: 4, april: 4,
+        may: 5, jun: 6, june: 6, jul: 7, july: 7, aug: 8, august: 8,
+        sep: 9, sept: 9, september: 9, oct: 10, october: 10, nov: 11, november: 11, dec: 12, december: 12
+      };
+      const m = monthAbbrMap[holidayThroughMatch[1].toLowerCase()] || holidayThroughMatch[1];
+      return `在 ${m} 月 ${holidayThroughMatch[2]} 日前展示节日限定视觉细节`;
+    }
+
+    // 1d. 订阅用户基础限额提示长句：[Plan] users receive the minimum base limits on Antigravity. You can upgrade to [Target] or above to receive higher rate limits.
+    const baseLimitsMatch = trimmed.match(/^(.+?)\s+users receive the minimum base limits on Antigravity\.\s*You can upgrade to\s+(.+?)\s+or above to receive higher rate limits\.?$/i);
+    if (baseLimitsMatch) {
+      return `${baseLimitsMatch[1].trim()} 用户在 Antigravity 上享有基础最低限额。您可以升级至 ${baseLimitsMatch[2].trim()} 或更高方案以获取更高的调用速率上限。`;
     }
 
     // 2. 折叠标题带数量角标/箭头：[标题] [数字] [可选箭头]（例如 Skills & Rules 15 >, Custom Agents 0 v, Settings 2 >）
@@ -292,10 +372,22 @@
       return text.replace(refreshMatch[0], `将在 ${timeChn} 后完全刷新`);
     }
 
-    // 9. 当前方案：Your Plan: [Plan Name]
-    const planMatch = trimmed.match(/^Your Plan:\s*(.+)$/i);
+    // 9. 当前方案：Your Plan: [Plan Name] / Current Plan: [Plan Name]
+    const planMatch = trimmed.match(/^(?:Your|Current)\s+Plan:\s*(.+)$/i);
     if (planMatch) {
-      return `当前方案：${planMatch[1]}`;
+      const rawPlan = planMatch[1].trim();
+      const transPlan = EXACT_MAP.get(rawPlan) || LOWER_EXACT_MAP.get(rawPlan.toLowerCase()) || rawPlan;
+      return `当前方案：${transPlan}`;
+    }
+
+    // 9b. 字号与缩放动态值：Font size: 14px / Zoom: 100%
+    const fontSizeColonMatch = trimmed.match(/^Font\s+size:\s*(\d+\s*px)$/i);
+    if (fontSizeColonMatch) {
+      return `字体大小：${fontSizeColonMatch[1].replace(/\s+/g, '')}`;
+    }
+    const zoomColonMatch = trimmed.match(/^(?:Zoom|Scale):\s*(\d+%)$/i);
+    if (zoomColonMatch) {
+      return `缩放比例：${zoomColonMatch[1]}`;
     }
 
     // 10. 对话轮数：Turn X of Y
@@ -410,15 +502,45 @@
       return '如因法律原因请求更改内容，请访问法律帮助。';
     }
 
-    // 26. 模型与思考程度模式：[Model Name] (Low|Medium|High) -> [Model Name] 低/中/高
-    const modelEffortMatch = trimmed.match(/^(.+?)\s+(Low|Medium|High)$/i);
+    // 26. 模型与思考程度模式：[Model Name] (Low|Medium|High|Minimal|Max|Maximum|Auto|Off|Default)
+    const modelEffortMatch = trimmed.match(/^(.+?)\s+\(?(Low|Medium|High|Minimal|Max|Maximum|Auto|Off|Default)\)?$/i);
     if (modelEffortMatch) {
       const modelPart = modelEffortMatch[1].trim();
       const effortPart = modelEffortMatch[2].toLowerCase();
-      const effortMap = { low: '低', medium: '中', high: '高' };
-      if (EXACT_MAP.has(modelPart) || /^(?:Gemini|Claude|GPT|DeepSeek|Llama)/i.test(modelPart)) {
+      const effortMap = {
+        low: '低', medium: '中', high: '高',
+        minimal: '极简', max: '最高', maximum: '最高',
+        auto: '自动', off: '关闭', default: '默认'
+      };
+      if (EXACT_MAP.has(modelPart) || /^(?:Gemini|Claude|GPT|DeepSeek|Llama|Sonnet|Opus|Haiku|o\d)/i.test(modelPart)) {
         const transModel = translateString(modelPart);
         return `${transModel} ${effortMap[effortPart] || effortPart}`;
+      }
+    }
+
+    // 26b. 思考程度标签变体：Thinking effort: High / Thinking: High / Effort: Medium
+    const effortPrefixMatch = trimmed.match(/^(?:Thinking(?:\s+effort)?|Reasoning(?:\s+effort)?|Effort):\s*(Low|Medium|High|Minimal|Max|Maximum|Auto|Off|Default)$/i);
+    if (effortPrefixMatch) {
+      const effortMap = {
+        low: '低', medium: '中', high: '高',
+        minimal: '极简', max: '最高', maximum: '最高',
+        auto: '自动', off: '关闭', default: '默认'
+      };
+      return `思考程度：${effortMap[effortPrefixMatch[1].toLowerCase()] || effortPrefixMatch[1]}`;
+    }
+
+    // 26c. 模型状态徽章后缀分离：[Model Name] (New|Beta|Preview|Recommended|Experimental|Deprecated|Fast)
+    const modelBadgeMatch = trimmed.match(/^(.+?)\s+\(?(New|Beta|Preview|Recommended|Experimental|Deprecated|Legacy)\)?$/i);
+    if (modelBadgeMatch) {
+      const modelPart = modelBadgeMatch[1].trim();
+      const badgePart = modelBadgeMatch[2].toLowerCase();
+      const badgeMap = {
+        new: '最新', beta: '测试版', preview: '预览版',
+        recommended: '推荐', experimental: '实验性',
+        deprecated: '已弃用', legacy: '旧版'
+      };
+      if (/^(?:Gemini|Claude|GPT|DeepSeek|Llama|Sonnet|Opus|Haiku|o\d)/i.test(modelPart)) {
+        return `${modelPart}（${badgeMap[badgePart] || badgePart}）`;
       }
     }
 
@@ -436,34 +558,38 @@
   function translateString(text) {
     if (!text || !text.trim()) return text;
     const trimmed = text.trim();
+    const normalized = trimmed.replace(/\s+/g, ' ');
 
-    // 1. 严格全词匹配
+    // 1. 严格全词匹配（同时兼容中间多空格/换行规范化）
     if (EXACT_MAP.has(trimmed)) {
       return text.replace(trimmed, EXACT_MAP.get(trimmed));
     }
+    if (normalized !== trimmed && EXACT_MAP.has(normalized)) {
+      return text.replace(trimmed, EXACT_MAP.get(normalized));
+    }
 
     // 2. 剥离尾部标点符号（如冒号、括号、句号、提示符号 ⓘ）后二次匹配
-    const cleaned = cleanKey(trimmed);
+    const cleaned = cleanKey(normalized);
     if (cleaned) {
       if (EXACT_MAP.has(cleaned)) {
         const trans = EXACT_MAP.get(cleaned);
-        return text.replace(cleaned, trans);
+        return normalized === trimmed ? text.replace(cleaned, trans) : text.replace(trimmed, trans);
       }
       if (LOWER_EXACT_MAP.has(cleaned.toLowerCase())) {
         const trans = LOWER_EXACT_MAP.get(cleaned.toLowerCase());
-        return text.replace(cleaned, trans);
+        return normalized === trimmed ? text.replace(cleaned, trans) : text.replace(trimmed, trans);
       }
     }
 
     // 3. 忽略大小写的全词匹配
-    const lowerTrimmed = trimmed.toLowerCase();
-    if (LOWER_EXACT_MAP.has(lowerTrimmed)) {
-      return text.replace(trimmed, LOWER_EXACT_MAP.get(lowerTrimmed));
+    const lowerNorm = normalized.toLowerCase();
+    if (LOWER_EXACT_MAP.has(lowerNorm)) {
+      return text.replace(trimmed, LOWER_EXACT_MAP.get(lowerNorm));
     }
 
-    // 4. 动态正则模式匹配（快捷键、角标、问候语、轮数等）
-    const dynamicResult = translateDynamicPatterns(trimmed);
-    if (dynamicResult !== trimmed) {
+    // 4. 动态正则模式匹配（快捷键、角标、问候语、配额、思考程度等）
+    const dynamicResult = translateDynamicPatterns(normalized);
+    if (dynamicResult !== normalized) {
       return text.replace(trimmed, dynamicResult);
     }
 
@@ -542,11 +668,22 @@
       if (trans !== aria) element.setAttribute('aria-label', trans);
     }
 
-    // data-tooltip
-    if (element.hasAttribute('data-tooltip')) {
-      const tt = element.getAttribute('data-tooltip');
-      const trans = translateString(tt);
-      if (trans !== tt) element.setAttribute('data-tooltip', trans);
+    // data-tooltip / data-title / data-placeholder
+    for (const attr of ['data-tooltip', 'data-title', 'data-placeholder']) {
+      if (element.hasAttribute(attr)) {
+        const val = element.getAttribute(attr);
+        const trans = translateString(val);
+        if (trans !== val) element.setAttribute(attr, trans);
+      }
+    }
+
+    // 按钮类 input 的 value
+    if (element.tagName === 'INPUT') {
+      const inputType = (element.getAttribute('type') || '').toLowerCase();
+      if ((inputType === 'button' || inputType === 'submit' || inputType === 'reset') && element.value) {
+        const trans = translateString(element.value);
+        if (trans !== element.value) element.value = trans;
+      }
     }
   }
 
@@ -645,7 +782,7 @@
       subtree: true,
       characterData: true,
       attributes: true,
-      attributeFilter: ['placeholder', 'title', 'aria-label', 'data-tooltip'],
+      attributeFilter: ['placeholder', 'title', 'aria-label', 'data-tooltip', 'data-title', 'data-placeholder'],
     });
   }
 
@@ -661,12 +798,13 @@
   }
 
   function init() {
-    if (!document.body) {
+    const rootTarget = document.documentElement || document.body;
+    if (!rootTarget) {
       document.addEventListener('DOMContentLoaded', init);
       return;
     }
-    walkNode(document.body);
-    observeRoot(document.body);
+    walkNode(rootTarget);
+    observeRoot(rootTarget);
   }
 
   if (document.readyState === 'loading') {

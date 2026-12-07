@@ -1,0 +1,162 @@
+# 版本差异报告: 2.34.0 → 2.38.0
+生成时间: 2026-12-04T13:07:49.553Z
+
+## 统计
+- 旧版字符串: 7676
+- 新版字符串: 1158
+- 未变化: 619
+- 新增: 539（已自动覆盖: 66，待译 UI 文案: 0，内部技术文本: 473）
+- 删除: 7057
+
+## ✅ 已自动覆盖的新增文本 (66)
+
+- `  After authorizing, paste the authorization code below.` → `  授权后，请在下方粘贴授权码。`
+- `  Please visit the following URL to authorize.` → `  请访问以下 URL 进行授权。`
+- ` running` → ` 运行中`
+- `Antigravity opened on Windows instead.` → `Antigravity 已在 Windows 上打开。`
+- `application` → `应用设置`
+- `Are you sure you want to quit?` → `确定要退出吗？`
+- `Binary not found` → `未找到二进制文件`
+- `Cannot open folder` → `无法打开文件夹`
+- `Certificate details` → `证书详情`
+- `Certificate is valid` → `证书有效`
+- `Choose a Passkey` → `选择通行密钥`
+- `Confirm Quit` → `确认退出`
+- `Connecting to your device…` → `正在连接到您的设备…`
+- `Connection is secure` → `连接安全`
+- `Connection security information is not available for this page` → `此页面没有可用的连接安全信息`
+- `delete` → `删除`
+- `Device Control and Data Access` → `设备控制与数据访问`
+- `email` → `电子邮箱`
+- `Folder is on the Windows filesystem` → `文件夹位于 Windows 文件系统中`
+- `full` → `全屏铺满`
+- `Interleaved WebSocket data frame during fragmentation` → `分片过程中的交错 WebSocket 数据帧`
+- `Invalid MCP App view request` → `MCP 应用视图请求无效`
+- `Invalid Noise handshake response length or point format` → `Noise 握手响应长度或点格式无效`
+- `Invalid Sec-WebSocket-Accept from tunnel` → `来自隧道的 Sec-WebSocket-Accept 无效`
+- `Language server startup aborted during shutdown` → `语言服务器启动在关闭过程中中止`
+- `Local State` → `本地状态`
+- `MCP App views are only available to the Hub page` → `MCP 应用视图仅在主控页面中可用`
+- `minimize` → `最小化`
+- `No updates available` → `暂无可用更新`
+- `Noise handshake GCM authentication failed` → `Noise 握手 GCM 身份验证失败`
+- `Open workspace` → `打开工作区`
+- `Open workspaces` → `打开的工作区`
+- `Oversized fragmented WebSocket message` → `超大分片 WebSocket 消息`
+- `Oversized WebSocket frame` → `WebSocket 帧过大`
+- `Owner WebContents is destroyed` → `所有者 WebContents 已销毁`
+- `redo` → `重做`
+- `Requesting sender renderer process exited` → `请求发送方渲染进程已退出`
+- `Requesting sender WebContents navigated` → `请求发送方 WebContents 已跳转`
+- `Requesting sender WebContents was destroyed` → `请求发送方 WebContents 已销毁`
+- `RFC 6455 violation: server-to-client WebSocket frame must not be masked` → `RFC 6455 违规：服务器到客户端的 WebSocket 帧不得被掩码处理`
+- `Script jail session has unexpected preload scripts registered` → `脚本沙盒会话注册了意外的预加载脚本`
+- `Script jail state reset` → `脚本沙盒状态已重置`
+- `standard` → `标准宽度`
+- `Starting in dev mode with URL:` → `正在使用 URL 以开发模式启动：`
+- `Startup failed` → `启动失败`
+- `Startup failed:` → `启动失败：`
+- `Storage is full` → `存储空间已满`
+- `Storage is not available in this SSH window` → `此 SSH 窗口中存储不可用`
+- `The response is not a stream` → `响应不是流`
+- `There may be agents or background tasks running.` → `可能仍有智能体或后台任务正在运行。`
+- `This folder is on the Windows filesystem. Accessing it from WSL (via /mnt) can be slow — for best performance keep projects inside the WSL filesystem.` → `此文件夹位于 Windows 文件系统中。从 WSL（通过 /mnt）访问该文件夹的速度可能较慢 — 为了获得最佳性能，建议将项目保存在 WSL 文件系统中。`
+- `This page` → `此页面`
+- `Unauthorized dialog:get-default-download-dir sender` → `未经授权的对话框：get-default-download-dir 发送者`
+- `Unauthorized script-jail sender: subframe cannot invoke script jail` → `未经授权的脚本沙盒发送者：子框架无法调用脚本沙盒`
+- `Unauthorized script-jail sender: WebContents is missing or destroyed` → `未经授权的脚本沙盒发送者：WebContents 缺失或已损坏`
+- `Unauthorized script-jail sender: WebContents is not an active Hub BrowserWindow` → `未经授权的脚本沙盒发送者：WebContents 不是活动的 Hub BrowserWindow`
+- `Unauthorized WCV IPC caller` → `未经授权的 WCV IPC 调用者`
+- `Unauthorized webview:set-download-dir sender: subframe cannot configure downloads` → `未经授权的 webview:set-download-dir 发送者：子框架无法配置下载`
+- `unavailable` → `不可用`
+- `undo` → `撤销`
+- `Unexpected WebSocket continuation frame` → `意外的 WebSocket 继续帧`
+- `upgrade` → `升级方案`
+- `Verify on your device to continue…` → `请在您的设备上进行验证以继续……`
+- `WSL distro not found` → `未找到 WSL 发行版`
+- `WSL setup failed` → `WSL 设置失败`
+- `Your information (for example, passwords or credit card numbers) is ` → `您的信息（例如密码或信用卡号） `
+
+## ℹ️ 已过滤的内部技术/日志文本 (473)
+
+- `    exec "$lsh" -l 2>/dev/null <<'AGY_EOF'`
+- `  case $c in /*) [ -f "$c" ] && [ -x "$c" ] && { lsh=$c; break; } ;; esac`
+- ` fill="none" stroke="currentColor" stroke-width="1.2"`
+- `#6B6E76`
+- `#9A9A9A`
+- `--agy-backend=`
+- `--agy-backend=ssh`
+- `--agy-custom-window-controls=1`
+- `--agy-mcp-app-views=1`
+- `--api_server_url`
+- `--app_data_dir`
+- `--cloud_code_endpoint`
+- `--enable_sidecars`
+- `--https_server_port`
+- `--override_ide_name`
+- `--override_ide_version`
+- `--override_user_agent_name`
+- `--ozone-platform=headless`
+- `--ssh-host=`
+- `--subclient_type`
+- `<-loopback>`
+- `Alt`
+- `Alt+ArrowDown`
+- `Alt+ArrowLeft`
+- `Alt+ArrowRight`
+- `Alt+ArrowUp`
+- `Alt+Backspace`
+- `Alt+Command+I`
+- `Alt+Delete`
+- `AppData/Local`
+- `Assets.car`
+- `BlockedByClient`
+- `CDP sendCommand is unavailable`
+- `CTAP2 assertion response is not a CBOR map`
+- `CTAP2 assertion response missing authenticatorData or signature`
+- `CTAP2 assertion response omitted credential ID`
+- `CableCrypter keys must be 32 bytes`
+- `Center passkey icon requires error correction level M, Q, or H`
+- `Chrome/`
+- `Chromium/`
+- `CmdOrCtrl+-`
+- `CmdOrCtrl+=`
+- `CmdOrCtrl+Shift+N`
+- `Control`
+- `Control+KeyA`
+- `Control+KeyB`
+- `Control+KeyD`
+- `Control+KeyE`
+- `Control+KeyF`
+- `Control+KeyH`
+- `Control+KeyK`
+- `Control+KeyN`
+- `Control+KeyP`
+- `Cookies`
+- `Ctrl+Shift+I`
+- `DOM.getFrameOwner`
+- `DOM.resolveNode`
+- `Data too long for QR code`
+- `DatabaseSync`
+- `DevToolsActivePort`
+- `Document`
+- `Duplicate callId`
+- `EID:`
+- `ERR:`
+- `ERROR:`
+- `ERR_DISALLOWED_URL: Cannot execute in chrome-extension: frame`
+- `Empty CTAP2 assertion response`
+- `Emulation.setFocusEmulationEnabled`
+- `Error reading theme mode:`
+- `Failed to clear file input`
+- `Failed to close browser sessions:`
+- `Failed to close host bridge server:`
+- `Failed to close session connections:`
+- `Failed to decrypt caBLEv2 tunnel frame`
+- `Failed to list Chrome profiles`
+- `Failed to resolve <input type="file">`
+- `Failed to set virtual files`
+- `Failed to start host bridge server:`
+- `Fetch.continueRequest`
+- `Fetch.failRequest`
+- ... 及另外 393 条

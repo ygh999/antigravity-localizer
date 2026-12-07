@@ -1,16 +1,17 @@
 [English](README_EN.md) | [简体中文](README.md)
 
-# 🌐 Antigravity Deep Chinese Localization Tool (v2.0.0)
+# 🌐 Antigravity Deep Chinese Localization Tool (v2.1.0)
 
-An end-to-end, non-intrusive desktop UI localization tool tailored for **Google Antigravity**. Powered by an Electron dual-process deep interception engine and an advanced dynamic pattern translator, it delivers **100% native Chinese interface support** with **automated incremental migration across official client updates**.
+An end-to-end, non-intrusive desktop UI localization tool tailored for **Google Antigravity**. Powered by an Electron dual-process deep interception engine and an advanced dynamic pattern translator, it delivers **100% native Chinese interface support** with **zero-config one-click deployment** and **seamless automated incremental migration across official client updates**.
 
 ---
 
 ## 🌟 Core Highlights
 
 - 🎯 **100% Pure Chinese Experience**: Strictly follows pure localization principles without unsightly bilingual parentheses like `(Default)`, `(Verbose)`, or `(Rules)`.
+- 🖱️ **True One-Click Experience**: `apply_patch.bat` / `apply_patch.ps1` dynamically detects the current user's Antigravity installation path (zero hardcoded user paths), automatically installs missing dependencies, builds `app.asar.patched` on the fly, and applies the patch — no manual `npm run build` required beforehand.
 - ⚡ **Dual-Process Physical Coverage**:
-  - **Main Process**: Global recursive interception and mapping for native Application Menu, Window title bar, and System Tray.
+  - **Main Process**: Global interception and full-dictionary mapping for native Application Menu (`setApplicationMenu` / `buildFromTemplate`), Window title bar, and System Tray (`Tray`).
   - **Renderer Process**: Injected lightweight real-time DOM localization engine featuring **Shadow DOM recursive penetration** and continuous listening for dynamic overlays (Portal / Dropdown / Tooltip).
 - 🧠 **Advanced Dynamic Pattern Engine**:
   - **Greeting Matrix**: Exhaustive coverage for combinations of prefixes, user names, and queries (e.g. `Hey [username], what should we build today?`).
@@ -18,8 +19,10 @@ An end-to-end, non-intrusive desktop UI localization tool tailored for **Google 
   - **Keybinding Bubble Separation**: Automatically isolates single keys and combos (`Send Message Enter`, `Select Model (Ctrl+M)`).
   - **Model Notices & Deprecation Warnings**: Automatically converts US date formats to standard Chinese dates (`将于 2026 年 11 月 30 日从 Antigravity 中下线`).
 - 🛡️ **DOM Safety Guardrails**: Strictly forbids rewriting parent container `textContent`, targeting only leaf text nodes (`nodeType === 3`) and whitelisted safe containers to prevent CSS stripping and layout breakage.
-- 🔄 **Incremental Update System**: Built-in string snapshot extractor, cross-version diff analyzer, and automated rebuild workflow to restore translations within one minute after official updates.
-- 🧪 **Automated Quality Assurance**: Backed by 93 unit test cases and 52 ASAR unpacking verification assertions with 100% pass guarantee.
+- 🔄 **Seamless Incremental Update System**:
+  - **Lexer-Based String Extraction**: Proper JS lexical scanner and live-engine coverage evaluation isolate genuine UI strings without JS code noise.
+  - **Auto-Translation Pipeline**: `npm run upgrade` (or double-clicking `apply_patch.bat`) automatically updates official backups, compares diffs, auto-translates newly added UI strings via Gemini API or online fallback, merges them into `zh-CN.json`, and rebuilds cleanly.
+- 🧪 **Automated Quality Assurance**: Backed by **121 unit test cases** and **53 ASAR unpacking verification assertions** with 100% pass guarantee.
 
 ---
 
@@ -32,10 +35,11 @@ Make sure Antigravity is completely closed in the system tray and Task Manager.
 
 ### Step 2: Run Deployment Script
 In this project directory, double-click:
-👉 **`apply_patch.bat`**
+👉 **`apply_patch.bat`** (or run `apply_patch.ps1` via PowerShell)
 
 > [!NOTE]
-> The batch script uses pure 7-bit ASCII encoding for maximum shell compatibility, automatically shuts down running instances, backs up original files (`app.asar.bak`), and includes retry routines.
+> - Dynamically detects the current user's Antigravity installation path via environment variables (no hardcoded paths; dragging `app.asar` onto `apply_patch.bat` is also supported).
+> - Automatically installs dependencies (if missing), detects client updates, builds `app.asar.patched` on the fly with Node.js 18+, backs up original files (`app.asar.bak`), and retries automatically if locked.
 
 ### Step 3: Launch Antigravity
 Open Antigravity and enjoy the fully localized interface!
@@ -57,55 +61,28 @@ npm install
 
 | Command | Description |
 | :--- | :--- |
-| `npm run build` | Unpacks `app.asar`, injects localization engine and dictionaries, and builds `app.asar.patched` |
-| `npm run install` | Builds and applies the patch directly (falls back to deployment script if locked) |
-| `npm test` | Runs **93 unit test cases** and **52 ASAR package assertions** |
+| `npm run upgrade` | **One-click seamless upgrade**: updates official backup, extracts snapshot, diffs against live engine, auto-translates new UI strings, rebuilds, and installs |
+| `npm run build` | Unpacks clean `app.asar`, injects localization engine and dictionaries, and builds `app.asar.patched` |
+| `npm run install` | Builds and applies the patch directly |
+| `npm test` | Runs **121 unit test cases** and **53 ASAR package assertions** |
 | `npm run version` | Displays installed client version, backup status, and patch metadata |
-| `npm run extract` | Scans client JS bundles and saves natural-language string snapshot to `snapshots/` |
-| `npm run diff` | Compares snapshots between two versions and outputs an incremental Markdown diff report |
-| `npm run upgrade` | Automatically rebuilds and installs patch after client updates |
+| `npm run extract` | Uses a JS lexical scanner to extract clean natural-language & UI snapshots to `snapshots/` |
+| `npm run diff` | Evaluates snapshot diffs using the actual runtime translator to isolate genuine untranslated UI strings |
+| `npm run translate` | Auto-translates pending new UI strings via Gemini API or online fallback into `zh-CN.json` |
 | `npm run restore` | Restores original official English environment without data loss |
 
 ---
 
 ## 🔄 Updating After Official Client Releases
 
-When an official Antigravity update resets the client to English, follow this workflow:
+When an official Antigravity update resets the client to English, no manual hunting through code snippets is needed:
 
-```mermaid
-flowchart LR
-    A["1. Check Version<br/>(npm run version)"] --> B["2. Extract Snapshot<br/>(npm run extract)"]
-    B --> C["3. Analyze Diff<br/>(npm run diff)"]
-    C --> D["4. Add New Words<br/>(Review diff report)"]
-    D --> E["5. Rebuild & Apply<br/>(npm run upgrade)"]
-```
-
-1. **Check version**:
-   ```bash
-   npm run version
-   ```
-   Compares the newly installed version (e.g. `2.34.0`) against the previous patched version.
-
-2. **Extract string snapshot**:
-   ```bash
-   npm run extract
-   ```
-   Unpacks the new client bundle and saves all natural language strings to `snapshots/strings-<version>.json`.
-
-3. **Compare diff**:
-   ```bash
-   npm run diff
-   ```
-   Generates `snapshots/diff-report-<old>-<new>.md`, highlighting any newly introduced English text.
-
-4. **Add missing translations (if any)**:
-   Add new keys into `src/i18n/zh-CN.json` or add regex patterns into `src/runtime-translator.js`.
-
-5. **Rebuild and apply**:
-   ```bash
-   npm run upgrade
-   ```
-   Or double-click `apply_patch.bat` to finish!
+- **Recommended One-Click Method**: Exit Antigravity and double-click **`apply_patch.bat`**, or run:
+  ```bash
+  npm run upgrade
+  ```
+  The pipeline automatically handles: **syncing the new official backup → extracting a clean snapshot → checking coverage against all 1,400+ dictionary entries & regex patterns → auto-translating any genuinely new UI strings → rebuilding and installing**.
+- Set `GEMINI_API_KEY` for higher-quality AI-assisted translations, or run completely offline to seamlessly carry over all existing translations without interruption.
 
 ---
 
